@@ -1,0 +1,805 @@
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Slither.io Clone</title>
+    <style>
+        body,
+        html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #1a1a2e;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            color: white;
+        }
+
+        #gameCanvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Информационная панель */
+        #ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            display: none;
+        }
+
+        #leaderboard {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: rgba(0, 0, 0, 0.5);
+            padding: 10px 20px;
+            border-radius: 8px;
+            min-width: 150px;
+        }
+
+        #leaderboard h3 {
+            margin: 0 0 10px 0;
+            text-align: center;
+            font-size: 16px;
+            text-transform: uppercase;
+            color: #00d2ff;
+        }
+
+        #leaderboard ol {
+            margin: 0;
+            padding-left: 20px;
+            font-size: 14px;
+        }
+
+        #leaderboard li {
+            margin-bottom: 5px;
+        }
+
+        #player-info {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            font-size: 18px;
+            background: rgba(0, 0, 0, 0.5);
+            padding: 10px 20px;
+            border-radius: 8px;
+        }
+
+        /* Экран входа */
+        #login-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(26, 26, 46, 0.9);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 10;
+        }
+
+        #login-screen h1 {
+            font-size: 48px;
+            margin-bottom: 10px;
+            background: -webkit-linear-gradient(#00d2ff, #3a7bd5);
+            background: linear-gradient(#00d2ff, #3a7bd5);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            color: transparent;
+            text-shadow: 0px 0px 20px rgba(0, 210, 255, 0.5);
+        }
+
+        #login-screen p {
+            margin-bottom: 20px;
+            color: #a0a0b0;
+        }
+
+        #nickname-input,
+        #ip-input {
+            padding: 15px 20px;
+            font-size: 18px;
+            border: none;
+            border-radius: 30px;
+            outline: none;
+            width: 300px;
+            text-align: center;
+            background: rgba(255, 255, 255, 0.1);
+            color: white;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+            transition: all 0.3s;
+            margin-bottom: 15px;
+        }
+
+        #nickname-input:focus,
+        #ip-input:focus {
+            background: rgba(255, 255, 255, 0.2);
+            box-shadow: 0 4px 20px rgba(0, 210, 255, 0.4);
+        }
+
+        .mode-buttons {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .mode-btn {
+            padding: 10px 20px;
+            font-size: 16px;
+            border: 2px solid rgba(0, 210, 255, 0.5);
+            background: transparent;
+            color: white;
+            border-radius: 20px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .mode-btn.active {
+            background: rgba(0, 210, 255, 0.3);
+            border-color: #00d2ff;
+        }
+
+        #lan-menu {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .hint {
+            font-size: 12px;
+            color: #888;
+            max-width: 400px;
+            text-align: center;
+            line-height: 1.5;
+            background: rgba(0, 0, 0, 0.3);
+            padding: 10px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+
+        #play-btn {
+            margin-top: 10px;
+            padding: 15px 50px;
+            font-size: 20px;
+            font-weight: bold;
+            color: white;
+            background: linear-gradient(45deg, #00d2ff, #3a7bd5);
+            border: none;
+            border-radius: 30px;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(0, 210, 255, 0.4);
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        #play-btn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 6px 25px rgba(0, 210, 255, 0.6);
+        }
+
+        .bot-name {
+            color: #ffeb3b;
+        }
+
+        .my-name {
+            color: #00d2ff;
+            font-weight: bold;
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- Меню -->
+    <div id="login-screen">
+        <h1>Slither Clone</h1>
+        <p>Выберите режим игры</p>
+
+        <input type="text" id="nickname-input" placeholder="Введите ваш никнейм" autocomplete="off" maxlength="15">
+
+        <div class="mode-buttons">
+            <button id="btn-bots" class="mode-btn active">С Ботами (Оффлайн)</button>
+            <button id="btn-lan" class="mode-btn">Онлайн (LAN)</button>
+        </div>
+
+        <div id="lan-menu" style="display:none;">
+            <input type="text" id="ip-input" value="localhost:3000" placeholder="IP:PORT (например 192.168.1.5:3000)">
+            <p class="hint">
+                <b>Инструкция по LAN:</b><br>
+                1. Для создания сервера запустите <code>node server.js</code> в этой папке.<br>
+                2. Чтобы узнать свой IP (Windows), откройте CMD и впишите <code>ipconfig</code> (ищите IPv4-адрес).<br>
+                3. Дайте этот IP (с портом :3000) друзьям в локальной сети.
+            </p>
+        </div>
+
+        <button id="play-btn">ИГРАТЬ</button>
+
+        <div id="server-notice" style="color: #777; font-size: 14px; margin-top: 20px;">
+            Выбранный режим: <span id="mode-display" style="color: white;">С Ботами</span>
+        </div>
+    </div>
+
+    <!-- Игровой UI -->
+    <div id="ui-layer">
+        <div id="leaderboard">
+            <h3>Лидеры</h3>
+            <ol id="leaderboard-list"></ol>
+        </div>
+        <div id="player-info">
+            Длина: <span id="length-display">10</span>
+        </div>
+    </div>
+
+    <!-- Игровой холст -->
+    <canvas id="gameCanvas"></canvas>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const loginScreen = document.getElementById('login-screen');
+        const uiLayer = document.getElementById('ui-layer');
+        const nicknameInput = document.getElementById('nickname-input');
+        const ipInput = document.getElementById('ip-input');
+        const playBtn = document.getElementById('play-btn');
+        const leaderboardList = document.getElementById('leaderboard-list');
+        const lengthDisplay = document.getElementById('length-display');
+
+        const btnBots = document.getElementById('btn-bots');
+        const btnLan = document.getElementById('btn-lan');
+        const lanMenu = document.getElementById('lan-menu');
+        const modeDisplay = document.getElementById('mode-display');
+
+        const WORLD_SIZE = 4000;
+        const FOOD_COUNT = 800;
+        const BOT_COUNT = 15;
+        const GRID_SIZE = 50;
+
+        let width, height;
+        let animationId;
+        let mouseX = 0, mouseY = 0;
+        let isMouseDown = false;
+
+        let camera = { x: 0, y: 0 };
+        let snakes = [];
+        let foods = [];
+        let mySnake = null;
+        let mySnakeId = 'player';
+        let isPlaying = false;
+
+        // Режимы: 'bots' или 'lan'
+        let currentMode = 'bots';
+        let socket = null;
+
+        // UI Переключение режимов
+        btnBots.addEventListener('click', () => {
+            currentMode = 'bots';
+            btnBots.classList.add('active');
+            btnLan.classList.remove('active');
+            lanMenu.style.display = 'none';
+            modeDisplay.innerText = 'С Ботами';
+        });
+
+        btnLan.addEventListener('click', () => {
+            currentMode = 'lan';
+            btnLan.classList.add('active');
+            btnBots.classList.remove('active');
+            lanMenu.style.display = 'flex';
+            modeDisplay.innerText = 'Онлайн (LAN)';
+        });
+
+        function resize() {
+            width = window.innerWidth;
+            height = window.innerHeight;
+            canvas.width = width;
+            canvas.height = height;
+        }
+
+        function randomRange(min, max) {
+            return Math.random() * (max - min) + min;
+        }
+
+        function getDistance(x1, y1, x2, y2) {
+            return Math.hypot(x2 - x1, y2 - y1);
+        }
+
+        class Food {
+            constructor(x, y, radius, color) {
+                this.x = x || randomRange(-WORLD_SIZE / 2, WORLD_SIZE / 2);
+                this.y = y || randomRange(-WORLD_SIZE / 2, WORLD_SIZE / 2);
+                this.radius = radius || randomRange(4, 8);
+                this.color = color || `hsl(${Math.random() * 360}, 100%, 60%)`;
+                this.wobble = Math.random() * Math.PI * 2;
+            }
+
+            draw(ctx) {
+                this.wobble += 0.05;
+                const r = this.radius + Math.sin(this.wobble) * 1.5;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, r, 0, Math.PI * 2);
+                ctx.fillStyle = this.color;
+                ctx.shadowBlur = 15;
+                ctx.shadowColor = this.color;
+                ctx.fill();
+                ctx.shadowBlur = 0;
+            }
+        }
+
+        class Snake {
+            constructor(id, name, isBot = false) {
+                this.id = id;
+                this.name = name || "Безымянный";
+                this.isBot = isBot;
+                this.colorHue = Math.random() * 360;
+
+                let startX = randomRange(-WORLD_SIZE / 2.5, WORLD_SIZE / 2.5);
+                let startY = randomRange(-WORLD_SIZE / 2.5, WORLD_SIZE / 2.5);
+
+                this.segments = [];
+                for (let i = 0; i < 15; i++) {
+                    this.segments.push({ x: startX, y: startY });
+                }
+
+                this.targetAngle = -Math.PI / 2;
+                this.angle = this.targetAngle;
+                this.baseSpeed = 3;
+                this.boostSpeed = 6;
+                this.isBoosting = false;
+                this.alive = true;
+                this.score = 75;
+                this.radius = 12;
+
+                this.botTargetFood = null;
+                this.botChangeDirTimer = 0;
+            }
+
+            get head() { return this.segments[0]; }
+
+            // Оффлайн логика (выполняется только в режиме 'bots')
+            updateLocal() {
+                if (!this.alive) return;
+
+                let currentSpeed = this.baseSpeed;
+                if (this.isBoosting && this.score > 50) {
+                    currentSpeed = this.boostSpeed;
+                    this.score -= 0.2;
+                    if (Math.random() < 0.2) {
+                        const tail = this.segments[this.segments.length - 1];
+                        foods.push(new Food(tail.x, tail.y, 4, `hsl(${this.colorHue}, 100%, 60%)`));
+                    }
+                }
+
+                const angleDiff = this.targetAngle - this.angle;
+                let normalizedDiff = Math.atan2(Math.sin(angleDiff), Math.cos(angleDiff));
+                this.angle += normalizedDiff * 0.1;
+
+                const newHeadX = this.head.x + Math.cos(this.angle) * currentSpeed;
+                const newHeadY = this.head.y + Math.sin(this.angle) * currentSpeed;
+
+                if (newHeadX < -WORLD_SIZE / 2 || newHeadX > WORLD_SIZE / 2 ||
+                    newHeadY < -WORLD_SIZE / 2 || newHeadY > WORLD_SIZE / 2) {
+                    this.die();
+                    return;
+                }
+
+                this.segments.unshift({ x: newHeadX, y: newHeadY });
+
+                const targetLength = Math.floor(this.score / 5);
+                while (this.segments.length > targetLength) this.segments.pop();
+
+                if (this.isBot) this.updateBot();
+
+                this.radius = 10 + Math.min(this.score / 500, 15);
+            }
+
+            updateBot() {
+                this.botChangeDirTimer--;
+                if (!this.botTargetFood || Math.random() < 0.05) {
+                    let closestFood = null;
+                    let minDist = 1000;
+                    for (let f of foods) {
+                        let d = getDistance(this.head.x, this.head.y, f.x, f.y);
+                        if (d < minDist) {
+                            minDist = d;
+                            closestFood = f;
+                        }
+                    }
+                    this.botTargetFood = closestFood;
+                }
+
+                let danger = false;
+                for (let other of snakes) {
+                    if (other.id === this.id || !other.alive) continue;
+                    for (let i = 0; i < other.segments.length; i += 3) {
+                        let seg = other.segments[i];
+                        let d = getDistance(this.head.x, this.head.y, seg.x, seg.y);
+                        if (d < this.radius * 6) {
+                            let angleToDanger = Math.atan2(seg.y - this.head.y, seg.x - this.head.x);
+                            let angleDiff = Math.atan2(Math.sin(angleToDanger - this.angle), Math.cos(angleToDanger - this.angle));
+                            if (Math.abs(angleDiff) < Math.PI / 2) {
+                                danger = true;
+                                this.targetAngle = this.angle + (angleDiff > 0 ? -Math.PI / 2 : Math.PI / 2);
+                                this.isBoosting = d < this.radius * 3 && this.score > 100;
+                                break;
+                            }
+                        }
+                    }
+                    if (danger) break;
+                }
+
+                if (!danger && this.botTargetFood) {
+                    this.targetAngle = Math.atan2(this.botTargetFood.y - this.head.y, this.botTargetFood.x - this.head.x);
+                    this.isBoosting = false;
+                } else if (!danger && this.botChangeDirTimer <= 0) {
+                    this.targetAngle += randomRange(-Math.PI / 4, Math.PI / 4);
+                    this.botChangeDirTimer = 60;
+                }
+            }
+
+            die() {
+                this.alive = false;
+                for (let i = 0; i < this.segments.length; i += 2) {
+                    const seg = this.segments[i];
+                    foods.push(new Food(
+                        seg.x + randomRange(-10, 10),
+                        seg.y + randomRange(-10, 10),
+                        randomRange(5, 12),
+                        `hsl(${this.colorHue}, 100%, 60%)`
+                    ));
+                }
+            }
+
+            draw(ctx) {
+                if (!this.alive) return;
+
+                // Рендер змейки (работает одинаково для LAN и оффлайн)
+                for (let i = this.segments.length - 1; i >= 0; i--) {
+                    const seg = this.segments[i];
+                    const r = Math.max(3, this.radius * (1 - (i / this.segments.length) * 0.4));
+
+                    ctx.beginPath();
+                    ctx.arc(seg.x, seg.y, r, 0, Math.PI * 2);
+
+                    if (i % 4 === 0 || i % 4 === 1) {
+                        ctx.fillStyle = `hsl(${this.colorHue}, 100%, 50%)`;
+                    } else {
+                        ctx.fillStyle = `hsl(${this.colorHue}, 100%, 70%)`;
+                    }
+
+                    if (i === 0) {
+                        ctx.shadowBlur = 20;
+                        ctx.shadowColor = `hsl(${this.colorHue}, 100%, 60%)`;
+                    } else {
+                        ctx.shadowBlur = 0;
+                    }
+
+                    ctx.fill();
+                    ctx.lineWidth = 1;
+                    ctx.strokeStyle = `rgba(0,0,0,0.3)`;
+                    ctx.stroke();
+                }
+                ctx.shadowBlur = 0;
+
+                const head = this.segments[0];
+                const eyeRadius = this.radius * 0.3;
+                const eyeOffset = this.radius * 0.5;
+
+                ctx.fillStyle = 'white';
+                ctx.beginPath();
+                ctx.arc(head.x + Math.cos(this.angle - 0.5) * eyeOffset, head.y + Math.sin(this.angle - 0.5) * eyeOffset, eyeRadius, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.beginPath();
+                ctx.arc(head.x + Math.cos(this.angle + 0.5) * eyeOffset, head.y + Math.sin(this.angle + 0.5) * eyeOffset, eyeRadius, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = 'black';
+                ctx.beginPath();
+                ctx.arc(head.x + Math.cos(this.angle - 0.5) * eyeOffset + Math.cos(this.angle) * 2, head.y + Math.sin(this.angle - 0.5) * eyeOffset + Math.sin(this.angle) * 2, eyeRadius * 0.5, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.beginPath();
+                ctx.arc(head.x + Math.cos(this.angle + 0.5) * eyeOffset + Math.cos(this.angle) * 2, head.y + Math.sin(this.angle + 0.5) * eyeOffset + Math.sin(this.angle) * 2, eyeRadius * 0.5, 0, Math.PI * 2);
+                ctx.fill();
+
+                if (this.name) {
+                    ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+                    ctx.font = '14px sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.fillText(this.name, head.x, head.y - this.radius - 15);
+                }
+            }
+        }
+
+        function initLocalGame() {
+            snakes = [];
+            foods = [];
+            for (let i = 0; i < FOOD_COUNT; i++) foods.push(new Food());
+
+            mySnakeId = 'player';
+            mySnake = new Snake(mySnakeId, nicknameInput.value || 'Игрок', false);
+            snakes.push(mySnake);
+
+            const botNames = ['SnakeEater', 'ProGamer', 'Venom', 'Viper', 'Sssss', 'Ninja', 'Boss', 'Cobra', 'SlitherBot', 'Python'];
+            for (let i = 0; i < BOT_COUNT; i++) {
+                snakes.push(new Snake(`bot_${i}`, botNames[i % botNames.length] + ' (Bot)', true));
+            }
+            isPlaying = true;
+        }
+
+        function initLanGame() {
+            let ip = ipInput.value.trim();
+            if (!ip.startsWith('ws://')) ip = 'ws://' + ip;
+
+            try {
+                socket = new WebSocket(ip);
+
+                socket.onopen = () => {
+                    console.log('Connected to LAN server');
+                    socket.send(JSON.stringify({
+                        type: 'join',
+                        name: nicknameInput.value || 'Игрок'
+                    }));
+                };
+
+                socket.onmessage = (event) => {
+                    const data = JSON.parse(event.data);
+
+                    if (data.type === 'init') {
+                        mySnakeId = data.id;
+                        isPlaying = true;
+                        loginScreen.style.display = 'none';
+                        uiLayer.style.display = 'block';
+                    } else if (data.type === 'state') {
+                        // Обновляем змей от сервера
+                        snakes = data.snakes.map(s => {
+                            let snake = new Snake(s.id, s.name, false);
+                            Object.assign(snake, s); // Копируем данные сервера (позиции, длину и т.д.)
+                            if (s.id === mySnakeId) mySnake = snake;
+                            return snake;
+                        });
+
+                        // Обновляем еду
+                        foods = data.foods.map(f => {
+                            return new Food(f.x, f.y, f.r, f.color);
+                        });
+
+                        updateLeaderboard();
+                    } else if (data.type === 'death') {
+                        handleDeath();
+                    }
+                };
+
+                socket.onclose = () => {
+                    alert('Отключено от сервера');
+                    isPlaying = false;
+                    loginScreen.style.display = 'flex';
+                    uiLayer.style.display = 'none';
+                };
+
+                socket.onerror = () => {
+                    alert('Ошибка подключения к серверу. Проверьте IP и запущен ли сервер.');
+                    loginScreen.style.display = 'flex';
+                    uiLayer.style.display = 'none';
+                };
+            } catch (e) {
+                alert('Неверный адрес WebSocket!');
+            }
+        }
+
+        function handleDeath() {
+            isPlaying = false;
+            setTimeout(() => {
+                loginScreen.style.display = 'flex';
+                uiLayer.style.display = 'none';
+                loginScreen.querySelector('h1').innerText = 'ВЫ ПОГИБЛИ';
+                loginScreen.querySelector('h1').style.color = '#ff3333';
+                if (socket) socket.close();
+            }, 1500);
+        }
+
+        function update() {
+            if (!isPlaying) return;
+
+            if (currentMode === 'bots') {
+                // Оффлайн логика
+                if (mySnake && mySnake.alive) {
+                    mySnake.targetAngle = Math.atan2(mouseY - height / 2, mouseX - width / 2);
+                    mySnake.isBoosting = isMouseDown;
+                    camera.x += (mySnake.head.x - camera.x) * 0.1;
+                    camera.y += (mySnake.head.y - camera.y) * 0.1;
+                    lengthDisplay.innerText = Math.floor(mySnake.score);
+                } else if (mySnake && !mySnake.alive) {
+                    handleDeath();
+                }
+
+                for (let i = 0; i < snakes.length; i++) {
+                    const snake = snakes[i];
+                    snake.updateLocal();
+
+                    // Локальная еда
+                    for (let j = foods.length - 1; j >= 0; j--) {
+                        const f = foods[j];
+                        if (getDistance(snake.head.x, snake.head.y, f.x, f.y) < snake.radius + f.radius) {
+                            snake.score += f.radius;
+                            foods.splice(j, 1);
+                            if (foods.length < FOOD_COUNT) foods.push(new Food());
+                        }
+                    }
+
+                    // Локальные столкновения
+                    if (snake.alive) {
+                        for (let j = 0; j < snakes.length; j++) {
+                            const other = snakes[j];
+                            if (i === j || !other.alive) continue;
+                            for (let k = 0; k < other.segments.length; k += 2) {
+                                const seg = other.segments[k];
+                                if (getDistance(snake.head.x, snake.head.y, seg.x, seg.y) < snake.radius + other.radius * 0.8) {
+                                    snake.die();
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                }
+
+                const botsAlive = snakes.filter(s => s.isBot && s.alive).length;
+                if (botsAlive < BOT_COUNT) {
+                    snakes.push(new Snake(`bot_${Math.random()}`, 'Bot_' + Math.floor(Math.random() * 100), true));
+                }
+
+                updateLeaderboard();
+
+            } else if (currentMode === 'lan') {
+                // Онлайн логика
+                if (mySnake && mySnake.alive && socket && socket.readyState === WebSocket.OPEN) {
+                    // Отправляем серверу наши инпуты
+                    socket.send(JSON.stringify({
+                        type: 'input',
+                        angle: Math.atan2(mouseY - height / 2, mouseX - width / 2),
+                        boost: isMouseDown
+                    }));
+                    // Камера следит за нашей змеёй
+                    camera.x += (mySnake.head.x - camera.x) * 0.1;
+                    camera.y += (mySnake.head.y - camera.y) * 0.1;
+                    lengthDisplay.innerText = Math.floor(mySnake.score);
+                }
+                // (Обновление списка змей и еды происходит в socket.onmessage)
+            }
+        }
+
+        function drawGrid(ctx, camX, camY) {
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.05)';
+            ctx.lineWidth = 2;
+            const startX = Math.floor((camX - width / 2) / GRID_SIZE) * GRID_SIZE;
+            const startY = Math.floor((camY - height / 2) / GRID_SIZE) * GRID_SIZE;
+            ctx.beginPath();
+            for (let x = startX; x < camX + width / 2; x += GRID_SIZE) {
+                ctx.moveTo(x, camY - height / 2);
+                ctx.lineTo(x, camY + height / 2);
+            }
+            for (let y = startY; y < camY + height / 2; y += GRID_SIZE) {
+                ctx.moveTo(camX - width / 2, y);
+                ctx.lineTo(camX + width / 2, y);
+            }
+            ctx.stroke();
+
+            ctx.strokeStyle = 'rgba(255, 0, 0, 0.3)';
+            ctx.lineWidth = 10;
+            ctx.strokeRect(-WORLD_SIZE / 2, -WORLD_SIZE / 2, WORLD_SIZE, WORLD_SIZE);
+        }
+
+        function draw() {
+            ctx.clearRect(0, 0, width, height);
+            ctx.save();
+            ctx.translate(width / 2 - camera.x, height / 2 - camera.y);
+
+            drawGrid(ctx, camera.x, camera.y);
+
+            for (let f of foods) {
+                if (f.x > camera.x - width / 2 - 50 && f.x < camera.x + width / 2 + 50 &&
+                    f.y > camera.y - height / 2 - 50 && f.y < camera.y + height / 2 + 50) {
+                    f.draw(ctx);
+                }
+            }
+
+            const aliveSnakes = snakes.filter(s => s.alive);
+            aliveSnakes.sort((a, b) => a.radius - b.radius);
+            for (let s of aliveSnakes) s.draw(ctx);
+
+            ctx.restore();
+            drawMinimap();
+        }
+
+        function drawMinimap() {
+            if (!mySnake || !mySnake.alive) return;
+            const mapSize = 150;
+            const mapX = width - mapSize - 20;
+            const mapY = height - mapSize - 20;
+            const scale = mapSize / WORLD_SIZE;
+
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
+            ctx.beginPath();
+            ctx.arc(mapX + mapSize / 2, mapY + mapSize / 2, mapSize / 2, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            for (let s of snakes) {
+                if (!s.alive || !s.head) continue;
+                const mx = mapX + mapSize / 2 + (s.head.x * scale);
+                const my = mapY + mapSize / 2 + (s.head.y * scale);
+                ctx.fillStyle = s.id === mySnakeId ? 'white' : `hsl(${s.colorHue}, 100%, 50%)`;
+                ctx.beginPath();
+                ctx.arc(mx, my, s.id === mySnakeId ? 3 : 2, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        function updateLeaderboard() {
+            if (Math.random() > 0.05 && currentMode === 'bots') return; // Throttle for bots
+
+            const sorted = [...snakes].filter(s => s.alive).sort((a, b) => b.score - a.score).slice(0, 10);
+            leaderboardList.innerHTML = '';
+            sorted.forEach(s => {
+                const li = document.createElement('li');
+                const isMe = s.id === mySnakeId;
+                li.className = isMe ? 'my-name' : 'bot-name';
+                li.innerText = `${s.name} - ${Math.floor(s.score)}`;
+                leaderboardList.appendChild(li);
+            });
+        }
+
+        function gameLoop() {
+            if (isPlaying) {
+                update();
+                draw();
+            }
+            animationId = requestAnimationFrame(gameLoop);
+        }
+
+        window.addEventListener('resize', resize);
+        window.addEventListener('mousemove', (e) => { mouseX = e.clientX; mouseY = e.clientY; });
+        window.addEventListener('mousedown', () => isMouseDown = true);
+        window.addEventListener('mouseup', () => isMouseDown = false);
+
+        playBtn.addEventListener('click', () => {
+            if (currentMode === 'bots') {
+                loginScreen.style.display = 'none';
+                uiLayer.style.display = 'block';
+                initLocalGame();
+            } else if (currentMode === 'lan') {
+                playBtn.innerText = 'Подключение...';
+                initLanGame();
+            }
+        });
+
+        nicknameInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') playBtn.click(); });
+        ipInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') playBtn.click(); });
+
+        resize();
+        gameLoop();
+
+        function drawMenuBackground() {
+            if (isPlaying) return requestAnimationFrame(drawMenuBackground);
+            ctx.clearRect(0, 0, width, height);
+            ctx.save();
+            ctx.translate(width / 2, height / 2);
+            camera.x += 1;
+            camera.y += 0.5;
+            drawGrid(ctx, camera.x, camera.y);
+            ctx.restore();
+            requestAnimationFrame(drawMenuBackground);
+        }
+        drawMenuBackground();
+    </script>
+</body>
+
+</html>
